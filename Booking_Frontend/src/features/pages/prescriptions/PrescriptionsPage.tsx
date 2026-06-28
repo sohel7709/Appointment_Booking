@@ -1,335 +1,179 @@
-import { useState, type FormEvent } from 'react'
-import {
-  FlaskConical,
-  Pill,
-  ClipboardList,
-  Bell,
-  CheckCircle2,
-  ArrowRight,
-  Sparkles,
-  ShieldCheck,
-  History,
-  Share2,
-  Printer,
-  Search,
-  AlertTriangle,
-  Stethoscope,
-} from 'lucide-react'
-import { Card, CardContent } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Input } from '@/components/ui/input'
-import { cn } from '@/utils'
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { usePatientPrescriptions } from '@/services/queries/usePrescriptions'
+import { usePatients } from '@/services/queries/usePatients'
+import { Skeleton } from '@/components/feedback'
+import { Button, Input } from '@/components/ui'
+import { FileText, Download, Eye, Pill, Search, User } from 'lucide-react'
+import { API_ENDPOINTS, apiClient } from '@/services/api'
 
-const plannedFeatures = [
-  {
-    icon: ClipboardList,
-    title: 'Digital Prescriptions',
-    description: 'Create, edit, and sign prescriptions digitally — no more paper forms.',
-    color: 'text-emerald-600 dark:text-emerald-400',
-    bg: 'bg-emerald-50 dark:bg-emerald-900/20',
-  },
-  {
-    icon: Pill,
-    title: 'Drug Database',
-    description: 'Search a comprehensive medication database with dosage guidance and interactions.',
-    color: 'text-blue-600 dark:text-blue-400',
-    bg: 'bg-blue-50 dark:bg-blue-900/20',
-  },
-  {
-    icon: AlertTriangle,
-    title: 'Interaction Checker',
-    description: 'Automatic drug-drug and drug-allergy interaction alerts before signing.',
-    color: 'text-amber-600 dark:text-amber-400',
-    bg: 'bg-amber-50 dark:bg-amber-900/20',
-  },
-  {
-    icon: History,
-    title: 'Prescription History',
-    description: 'Full per-patient prescription timeline with refill tracking.',
-    color: 'text-violet-600 dark:text-violet-400',
-    bg: 'bg-violet-50 dark:bg-violet-900/20',
-  },
-  {
-    icon: Share2,
-    title: 'WhatsApp Delivery',
-    description: 'Send the prescription directly to the patient\'s WhatsApp — no printing needed.',
-    color: 'text-green-600 dark:text-green-400',
-    bg: 'bg-green-50 dark:bg-green-900/20',
-  },
-  {
-    icon: Printer,
-    title: 'Print & PDF Export',
-    description: 'Clinic-branded PDF with digital signature for pharmacies and records.',
-    color: 'text-sky-600 dark:text-sky-400',
-    bg: 'bg-sky-50 dark:bg-sky-900/20',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'Controlled Substance Logging',
-    description: 'Audit trail for controlled medications, auto-flagged for compliance.',
-    color: 'text-rose-600 dark:text-rose-400',
-    bg: 'bg-rose-50 dark:bg-rose-900/20',
-  },
-  {
-    icon: Search,
-    title: 'Smart Templates',
-    description: 'Save frequently used prescription templates for common diagnoses.',
-    color: 'text-indigo-600 dark:text-indigo-400',
-    bg: 'bg-indigo-50 dark:bg-indigo-900/20',
-  },
-]
+function formatDate(dateStr?: string) {
+  if (!dateStr) return '—'
+  return new Date(dateStr).toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+}
 
-const timeline = [
-  { phase: 'Design & Research', status: 'done',       label: 'Q2 2026' },
-  { phase: 'Drug Database Integration', status: 'active', label: 'Q3 2026' },
-  { phase: 'Digital Signing & PDF',     status: 'upcoming', label: 'Q3 2026' },
-  { phase: 'WhatsApp Delivery',         status: 'upcoming', label: 'Q4 2026' },
-  { phase: 'Interaction Checker',       status: 'upcoming', label: 'Q4 2026' },
-  { phase: 'Beta Release',             status: 'upcoming', label: 'Q1 2027' },
-]
+function PatientPrescriptions({ patientId }: { patientId: string }) {
+  const [page, setPage] = useState(0)
+  const navigate = useNavigate()
+  const { data, isLoading } = usePatientPrescriptions(patientId, page, 5)
+  const prescriptions = data?.data ?? []
+  const pagination = data?.pagination
 
-export default function PrescriptionsPage() {
-  const [email, setEmail] = useState('')
-  const [submitted, setSubmitted] = useState(false)
-
-  function handleNotify(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    if (!email.trim()) return
-    setSubmitted(true)
+  async function handleDownload(prescriptionId: string, rxRef: string) {
+    try {
+      const res = await apiClient.get(API_ENDPOINTS.PRESCRIPTIONS.PDF(prescriptionId), {
+        responseType: 'blob',
+      })
+      const url = URL.createObjectURL(res.data)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${rxRef}.pdf`
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch {
+      alert('Failed to download PDF')
+    }
   }
 
+  if (isLoading) return (
+    <div className="space-y-2 mt-3">
+      {[1, 2].map(i => <Skeleton key={i} className="h-16 w-full rounded-xl" />)}
+    </div>
+  )
+
+  if (prescriptions.length === 0) return (
+    <p className="text-sm text-muted-foreground mt-3 text-center py-4">
+      No prescriptions found for this patient.
+    </p>
+  )
+
   return (
-    <div className="min-h-screen bg-background">
-      {/* ── Hero banner ──────────────────────────────────────────────── */}
-      <div className="relative overflow-hidden rounded-2xl mx-4 mt-4 mb-8 bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700 px-6 py-14 text-white shadow-xl md:mx-0 md:rounded-3xl md:px-14 md:py-20">
-        {/* Decorative blobs */}
-        <div className="pointer-events-none absolute -top-20 -right-20 h-72 w-72 rounded-full bg-white/5 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-16 -left-16 h-64 w-64 rounded-full bg-white/5 blur-3xl" />
-        <div className="pointer-events-none absolute top-1/2 left-1/2 h-96 w-96 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/[0.03] blur-2xl" />
-
-        <div className="relative flex flex-col items-center text-center">
-          {/* Badge */}
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-1.5 backdrop-blur-sm">
-            <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-            <span className="text-xs font-semibold tracking-widest uppercase text-white/90">
-              Coming Soon
-            </span>
+    <div className="mt-3 space-y-2">
+      {prescriptions.map((rx: any) => (
+        <div key={rx.id} className="flex items-center gap-3 rounded-xl border border-border/60 bg-muted/20 p-3">
+          <div className="h-9 w-9 shrink-0 rounded-lg bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center">
+            <FileText className="h-4 w-4 text-white" />
           </div>
-
-          {/* Icon */}
-          <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-2xl border border-white/20 bg-white/10 shadow-lg backdrop-blur-sm md:h-24 md:w-24">
-            <FlaskConical className="h-10 w-10 md:h-12 md:w-12" />
-          </div>
-
-          <h1 className="mb-4 text-3xl font-bold tracking-tight md:text-5xl">
-            Prescriptions
-          </h1>
-          <p className="mb-8 max-w-2xl text-base text-white/80 md:text-lg leading-relaxed">
-            A complete digital prescriptions module — built for doctors, integrated with patient records,
-            WhatsApp delivery, and a smart drug interaction checker.
-            <span className="ml-2 font-semibold text-amber-300">Coming Q4 2026.</span>
-          </p>
-
-          {/* Notify form */}
-          <div className="w-full max-w-md">
-            {!submitted ? (
-              <form
-                onSubmit={handleNotify}
-                className="flex flex-col gap-3 sm:flex-row"
-              >
-                <Input
-                  type="email"
-                  placeholder="your@email.com"
-                  value={email}
-                  onChange={e => setEmail(e.target.value)}
-                  required
-                  className="h-11 flex-1 border-white/20 bg-white/10 text-white placeholder:text-white/50 focus:border-white/60 focus:ring-white/20 backdrop-blur-sm"
-                />
-                <Button
-                  type="submit"
-                  className="h-11 gap-2 bg-white text-emerald-700 font-semibold hover:bg-white/90 shrink-0"
-                >
-                  <Bell className="h-4 w-4" />
-                  Notify Me
-                </Button>
-              </form>
-            ) : (
-              <div className="flex items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-5 py-3 backdrop-blur-sm">
-                <CheckCircle2 className="h-5 w-5 text-emerald-300" />
-                <span className="text-sm font-medium text-white">
-                  You're on the list! We'll notify you when it launches.
-                </span>
-              </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold">{rx.rxReference}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {formatDate(rx.prescriptionDate)} · {rx.doctorName ?? 'Doctor'} · {rx.medicines?.length ?? 0} medicine(s)
+            </p>
+            {rx.diagnosis && (
+              <p className="text-xs text-muted-foreground truncate">{rx.diagnosis}</p>
             )}
           </div>
-        </div>
-      </div>
-
-      <div className="px-4 md:px-0 space-y-10 pb-16">
-        {/* ── Planned features grid ──────────────────────────────────── */}
-        <section>
-          <div className="mb-6 flex items-center justify-between">
-            <div>
-              <h2 className="text-xl font-bold text-foreground">What's being built</h2>
-              <p className="text-sm text-muted-foreground mt-0.5">
-                Every feature designed with Indian clinic workflows in mind
-              </p>
-            </div>
-            <Badge
-              variant="outline"
-              className="hidden sm:flex gap-1.5 border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-400"
+          <div className="flex gap-1.5 shrink-0">
+            <Button
+              variant="outline" size="sm"
+              className="h-8 px-2 rounded-lg gap-1 text-xs"
+              onClick={() => navigate(`/appointments/${rx.appointmentId}/prescription`)}
             >
-              <Sparkles className="h-3 w-3" />
-              8 features
-            </Badge>
+              <Eye className="h-3.5 w-3.5" /> View
+            </Button>
+            <Button
+              variant="outline" size="sm"
+              className="h-8 px-2 rounded-lg gap-1 text-xs"
+              onClick={() => handleDownload(rx.id, rx.rxReference)}
+            >
+              <Download className="h-3.5 w-3.5" /> PDF
+            </Button>
           </div>
+        </div>
+      ))}
+      {pagination && pagination.totalPages > 1 && (
+        <div className="flex justify-end gap-2 pt-1">
+          <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(p => p - 1)}>Prev</Button>
+          <Button variant="outline" size="sm" disabled={!pagination.hasNextPage} onClick={() => setPage(p => p + 1)}>Next</Button>
+        </div>
+      )}
+    </div>
+  )
+}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {plannedFeatures.map((feature, i) => (
-              <Card
-                key={feature.title}
-                className={cn(
-                  'group border border-border/60 hover:border-emerald-200 dark:hover:border-emerald-800',
-                  'hover:shadow-md transition-all duration-300',
-                  'animate-fade-in',
-                )}
-                style={{ animationDelay: `${i * 60}ms` }}
-              >
-                <CardContent className="p-5">
-                  <div className={cn('mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl', feature.bg)}>
-                    <feature.icon className={cn('h-5 w-5', feature.color)} />
-                  </div>
-                  <h3 className="mb-1 text-sm font-semibold text-foreground group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-                    {feature.title}
-                  </h3>
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    {feature.description}
-                  </p>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </section>
+export default function PrescriptionsPage() {
+  const [search, setSearch] = useState('')
+  const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null)
+  const [selectedPatientName, setSelectedPatientName] = useState('')
 
-        {/* ── Development timeline ───────────────────────────────────── */}
-        <section>
-          <div className="mb-6">
-            <h2 className="text-xl font-bold text-foreground">Development Timeline</h2>
-            <p className="text-sm text-muted-foreground mt-0.5">
-              Track where we are in building this feature
-            </p>
-          </div>
+  const { data: patientsData, isLoading: isLoadingPatients } = usePatients({ search, limit: 8 })
+  const patients = patientsData?.data ?? []
 
-          <Card className="border border-border/60">
-            <CardContent className="p-6">
-              <ol className="relative space-y-0">
-                {timeline.map((item, i) => {
-                  const isLast = i === timeline.length - 1
-                  return (
-                    <li key={item.phase} className="flex gap-4 pb-6 last:pb-0">
-                      {/* Connector */}
-                      <div className="relative flex flex-col items-center">
-                        <div
-                          className={cn(
-                            'z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold',
-                            item.status === 'done'
-                              ? 'border-emerald-500 bg-emerald-500 text-white'
-                              : item.status === 'active'
-                                ? 'border-amber-400 bg-amber-400 text-white animate-pulse'
-                                : 'border-border bg-background text-muted-foreground',
-                          )}
-                        >
-                          {item.status === 'done' ? (
-                            <CheckCircle2 className="h-4 w-4" />
-                          ) : item.status === 'active' ? (
-                            <Stethoscope className="h-3.5 w-3.5" />
-                          ) : (
-                            <span>{i + 1}</span>
-                          )}
-                        </div>
-                        {!isLast && (
-                          <div
-                            className={cn(
-                              'mt-1 w-0.5 flex-1',
-                              item.status === 'done'
-                                ? 'bg-emerald-200 dark:bg-emerald-800'
-                                : 'bg-border',
-                            )}
-                          />
-                        )}
-                      </div>
-
-                      {/* Content */}
-                      <div className="flex flex-1 items-start justify-between gap-4 pt-1">
-                        <div>
-                          <p
-                            className={cn(
-                              'text-sm font-semibold',
-                              item.status === 'done'
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : item.status === 'active'
-                                  ? 'text-amber-600 dark:text-amber-400'
-                                  : 'text-muted-foreground',
-                            )}
-                          >
-                            {item.phase}
-                          </p>
-                          {item.status === 'active' && (
-                            <span className="text-xs text-amber-500 font-medium">In progress</span>
-                          )}
-                          {item.status === 'done' && (
-                            <span className="text-xs text-emerald-500 font-medium">Completed</span>
-                          )}
-                        </div>
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            'shrink-0 text-xs',
-                            item.status === 'done'
-                              ? 'border-emerald-200 text-emerald-600 bg-emerald-50 dark:border-emerald-800 dark:text-emerald-400 dark:bg-emerald-900/20'
-                              : item.status === 'active'
-                                ? 'border-amber-200 text-amber-600 bg-amber-50 dark:border-amber-800 dark:text-amber-400 dark:bg-amber-900/20'
-                                : 'text-muted-foreground',
-                          )}
-                        >
-                          {item.label}
-                        </Badge>
-                      </div>
-                    </li>
-                  )
-                })}
-              </ol>
-            </CardContent>
-          </Card>
-        </section>
-
-        {/* ── CTA / feedback strip ──────────────────────────────────── */}
-        <section>
-          <Card className="border border-emerald-100 bg-gradient-to-r from-emerald-50 to-teal-50 dark:border-emerald-900/40 dark:from-emerald-950/30 dark:to-teal-950/30">
-            <CardContent className="flex flex-col items-center gap-4 px-6 py-8 text-center sm:flex-row sm:text-left">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-emerald-600 shadow-md">
-                <FlaskConical className="h-7 w-7 text-white" />
-              </div>
-              <div className="flex-1">
-                <h3 className="text-base font-bold text-foreground">
-                  Have a feature request?
-                </h3>
-                <p className="mt-0.5 text-sm text-muted-foreground">
-                  Tell us what you need from the prescriptions module — your clinic's workflow shapes our roadmap.
-                </p>
-              </div>
-              <Button
-                className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
-                onClick={() => window.open('mailto:pathansp1234@gmail.com?subject=Prescriptions Feature Request', '_blank')}
-              >
-                Share Feedback
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            </CardContent>
-          </Card>
-        </section>
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div>
+        <h2 className="text-2xl font-bold">Prescriptions</h2>
+        <p className="text-muted-foreground">Search a patient to view their prescription history</p>
       </div>
+
+      {/* Patient Search */}
+      <div className="rounded-2xl border border-border/60 bg-card p-5 space-y-4">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search patient by name or mobile..."
+            value={search}
+            onChange={e => { setSearch(e.target.value); setSelectedPatientId(null) }}
+            className="pl-9 rounded-xl"
+          />
+        </div>
+
+        {/* Patient results */}
+        {search.trim().length >= 2 && (
+          <div className="space-y-1.5">
+            {isLoadingPatients ? (
+              <Skeleton className="h-12 w-full rounded-xl" />
+            ) : patients.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-3">No patients found</p>
+            ) : (
+              patients.map((p: any) => (
+                <button
+                  key={p.id}
+                  className={`w-full flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all ${
+                    selectedPatientId === p.id
+                      ? 'border-primary/60 bg-primary/5'
+                      : 'border-border/60 hover:border-primary/30 hover:bg-accent/40'
+                  }`}
+                  onClick={() => { setSelectedPatientId(p.id); setSelectedPatientName(p.name) }}
+                >
+                  <div className="h-9 w-9 shrink-0 rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center text-white font-bold text-sm">
+                    {p.name?.charAt(0)?.toUpperCase() ?? <User className="h-4 w-4" />}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">{p.name}</p>
+                    <p className="text-xs text-muted-foreground">{p.mobile ?? '—'}</p>
+                  </div>
+                </button>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Prescriptions for selected patient */}
+      {selectedPatientId && (
+        <div className="rounded-2xl border border-border/60 bg-card p-5">
+          <div className="flex items-center gap-2 mb-1">
+            <Pill className="h-4 w-4 text-primary" />
+            <h3 className="font-semibold">Prescriptions — {selectedPatientName}</h3>
+          </div>
+          <PatientPrescriptions patientId={selectedPatientId} />
+        </div>
+      )}
+
+      {/* Empty state when no search yet */}
+      {search.trim().length < 2 && !selectedPatientId && (
+        <div className="rounded-2xl border border-dashed border-border/60 bg-card p-12 text-center">
+          <Pill className="mx-auto h-10 w-10 text-muted-foreground/40 mb-3" />
+          <p className="font-medium text-muted-foreground">Search for a patient above</p>
+          <p className="text-sm text-muted-foreground/70 mt-1">Type at least 2 characters to find patients</p>
+        </div>
+      )}
     </div>
   )
 }

@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import MedicineRow from './MedicineRow'
 import type { PrescribedMedicineDto } from '@/types/prescription'
 import { Plus, Pill } from 'lucide-react'
