@@ -32,6 +32,7 @@ export type AppointmentType =
   | 'ONLINE_BOOKING'
   | 'WALK_IN'
   | 'PHONE_BOOKING'
+  | 'EMERGENCY'
 
 export interface TimeSlot {
   id: string
@@ -48,7 +49,7 @@ export interface CreateAppointmentData {
   date: string
   startTime: string
   endTime: string
-  appointmentType?: 'WALK_IN' | 'ONLINE_BOOKING' | 'EMERGENCY'
+  appointmentType?: AppointmentType
   patientName?: string
   mobile?: string
   remarks?: string
