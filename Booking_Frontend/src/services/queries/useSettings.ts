@@ -17,19 +17,21 @@ type ChangePasswordData = {
 
 export function useClinicSettings(clinicId?: string, options?: { enabled?: boolean }) {
   return useQuery({
-    queryKey: [...QUERY_KEYS.SETTINGS, clinicId || 'current-clinic'],
+    queryKey: [...QUERY_KEYS.SETTINGS, clinicId || 'no-clinic'],
     queryFn: async () => {
+      if (!clinicId) return null
       try {
-        const response = await apiClient.get<ApiResponse<ClinicSettings>>(API_ENDPOINTS.SETTINGS.BASE)
+        const response = await apiClient.get<ApiResponse<ClinicSettings>>(
+          `/settings/clinics/${clinicId}`
+        )
         return response.data.data
       } catch (error: any) {
-        // Silently handle 403 — user doesn't have permission to view settings
-        if (error?.response?.status === 403) return null
+        if (error?.response?.status === 403 || error?.response?.status === 404) return null
         throw error
       }
     },
     retry: false,
-    enabled: options?.enabled ?? true,
+    enabled: (options?.enabled ?? true) && !!clinicId,
   })
 }
 
@@ -39,9 +41,10 @@ export function useUpdateClinicSettings() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async ({ data }: { clinicId?: string; data: ClinicSettings }) => {
-      const response = await apiClient.patch<ApiResponse<ClinicSettings>>(
-        API_ENDPOINTS.SETTINGS.BASE,
+    mutationFn: async ({ clinicId, data }: { clinicId?: string; data: ClinicSettings }) => {
+      if (!clinicId) throw new Error('clinicId required to update settings')
+      const response = await apiClient.put<ApiResponse<ClinicSettings>>(
+        `/settings/clinics/${clinicId}`,
         data
       )
       return response.data.data
