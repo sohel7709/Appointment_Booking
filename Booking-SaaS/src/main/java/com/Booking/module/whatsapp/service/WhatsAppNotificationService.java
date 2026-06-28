@@ -150,6 +150,26 @@ public class WhatsAppNotificationService {
     }
 
     // ─────────────────────────────────────────────────────────────────────────
+    // Prescription delivery (Feature #9)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    public void onPrescriptionReady(com.Booking.module.prescription.entity.Prescription rx, String pdfDownloadUrl) {
+        try {
+            Patient patient = rx.getPatientId() == null ? null
+                    : patientRepository.findByIdAndClinicIdAndDeletedFalse(rx.getPatientId(), rx.getClinicId())
+                    .orElse(null);
+            Clinic clinic = clinic(rx.getClinicId());
+            String clinicName = clinic != null ? clinic.getName() : "your clinic";
+            String link = pdfDownloadUrl != null ? pdfDownloadUrl : publicBaseUrl;
+            enqueueRaw(rx.getClinicId(), patient, rx.getAppointmentId(),
+                    WhatsAppNotificationType.PRESCRIPTION_READY,
+                    List.of(rx.getPatientName() != null ? rx.getPatientName() : "there", clinicName, link));
+        } catch (Exception e) {
+            log.error("Failed to enqueue PRESCRIPTION_READY for prescription {}: {}", rx.getRxReference(), e.getMessage(), e);
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
     // Internals
     // ─────────────────────────────────────────────────────────────────────────
 

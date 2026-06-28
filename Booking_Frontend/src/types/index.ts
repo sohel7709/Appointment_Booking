@@ -9,3 +9,4 @@ export type { BookingClinic, BookingDoctor, BookingService, BookingTimeSlot, Bac
 export * from './api'
 export type { SubscriptionPlan, ClinicSubscription, CreatePlanData, UpdatePlanData, AssignPlanData, ExtendTrialData, BillingCycle, SubscriptionStatus } from './subscription'
 export type { DashboardStats, RecentActivity, UpcomingAppointment, ChartData } from './dashboard'
+export type { DrugSearchResult, PrescribedMedicineDto, PrescriptionRequest, PrescriptionResponse } from './prescription'

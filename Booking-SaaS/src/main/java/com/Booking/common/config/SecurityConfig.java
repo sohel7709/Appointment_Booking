@@ -92,6 +92,13 @@ public class SecurityConfig {
                         // ▸ Invoices (restricted to non-DOCTOR staff)
                         .requestMatchers("/invoices/**").hasAnyRole("SUPER_ADMIN", "CLINIC_ADMIN", "RECEPTIONIST")
 
+                        // ▸ Drug catalog search — accessible to all authenticated clinic staff
+                        .requestMatchers(HttpMethod.GET, "/drugs/search").hasAnyRole("SUPER_ADMIN", "CLINIC_ADMIN", "DOCTOR", "RECEPTIONIST")
+
+                        // ▸ Prescriptions — doctors create, all staff read
+                        .requestMatchers(HttpMethod.POST, "/appointments/*/prescription").hasAnyRole("DOCTOR")
+                        .requestMatchers(HttpMethod.GET, "/appointments/*/prescription", "/prescriptions/**", "/patients/*/prescriptions").hasAnyRole("SUPER_ADMIN", "CLINIC_ADMIN", "DOCTOR", "RECEPTIONIST")
+
                         // ▸ Services (read public, write CLINIC_ADMIN)
                         .requestMatchers(HttpMethod.GET, "/services/**").permitAll()
                         .requestMatchers("/services/**").hasAnyRole("SUPER_ADMIN", "CLINIC_ADMIN")
