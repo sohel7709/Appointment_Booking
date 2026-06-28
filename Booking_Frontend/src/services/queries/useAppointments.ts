@@ -40,7 +40,7 @@ const normalizeStatus = (status: unknown): Appointment['status'] => {
 
 const normalizeAppointmentType = (type: unknown): Appointment['type'] => {
   const normalized = String(type || 'ONLINE_BOOKING').toUpperCase()
-  const valid: Appointment['type'][] = ['ONLINE_BOOKING', 'WALK_IN', 'PHONE_BOOKING']
+  const valid: Appointment['type'][] = ['ONLINE_BOOKING', 'WALK_IN', 'PHONE_BOOKING', 'EMERGENCY']
   return valid.includes(normalized as Appointment['type'])
     ? (normalized as Appointment['type'])
     : 'ONLINE_BOOKING'

@@ -31,5 +31,8 @@ public enum WhatsAppNotificationType {
     RESCHEDULE,
 
     /** Feature #8 — doctor marks leave on a date with existing bookings. */
-    LEAVE_CONFLICT
+    LEAVE_CONFLICT,
+
+    /** Feature #9 — doctor saves a prescription; sends PDF download link to patient. */
+    PRESCRIPTION_READY
 }

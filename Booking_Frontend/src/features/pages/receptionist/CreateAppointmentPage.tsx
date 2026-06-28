@@ -83,7 +83,7 @@ export default function CreateAppointmentPage() {
     date: '',
     startTime: '',
     endTime: '',
-    appointmentType: 'WALK_IN' as 'WALK_IN' | 'ONLINE_BOOKING' | 'EMERGENCY',
+    appointmentType: 'WALK_IN' as 'WALK_IN' | 'ONLINE_BOOKING' | 'PHONE_BOOKING' | 'EMERGENCY',
     remarks: '',
   })
 

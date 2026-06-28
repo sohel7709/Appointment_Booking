@@ -37,3 +37,7 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Drug catalog dataset — 92MB, not committed to git ###
+### Download from: github.com/junioralive/Indian-Medicine-Dataset ###
+src/main/resources/data/medicines.json

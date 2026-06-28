@@ -79,8 +79,9 @@ export const ROUTES = {
   PATIENT_EDIT: '/patients/edit',
   PATIENT_PROFILE: '/patients/profile',
 
-  // Prescriptions (Coming Soon)
+  // Prescriptions
   PRESCRIPTIONS: '/prescriptions',
+  PRESCRIPTION_VIEW: '/appointments/:id/prescription',
 
   // Error pages
   NOT_FOUND: '/404',

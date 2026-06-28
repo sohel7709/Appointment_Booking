@@ -262,4 +262,13 @@ export const API_ENDPOINTS = {
     EXTEND_TRIAL: (clinicId: string) => `/admin/clinics/${clinicId}/subscription/extend-trial`,
     CANCEL: (clinicId: string) => `/admin/clinics/${clinicId}/subscription/cancel`,
   },
+  DRUGS: {
+    SEARCH: '/drugs/search',
+  },
+  PRESCRIPTIONS: {
+    BY_APPOINTMENT: (appointmentId: string) => `/appointments/${appointmentId}/prescription`,
+    BY_PATIENT: (patientId: string) => `/patients/${patientId}/prescriptions`,
+    BY_ID: (id: string) => `/prescriptions/${id}`,
+    PDF: (id: string) => `/prescriptions/${id}/pdf`,
+  },
 }

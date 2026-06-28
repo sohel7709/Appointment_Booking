@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { ROUTES } from '@/constants'
 import { usePatient } from '@/services/queries/usePatients'
 import { useAppointments } from '@/services/queries/useAppointments'
+import { usePatientPrescriptions } from '@/services/queries/usePrescriptions'
 import { Badge, Button } from '@/components/ui'
 import { Skeleton } from '@/components/feedback'
 import {
@@ -15,9 +17,14 @@ import {
   Stethoscope,
   Pencil,
   Loader2,
+  Download,
+  Eye,
+  Pill,
 } from 'lucide-react'
 import { to12HourTime } from '@/utils/date'
+import { API_ENDPOINTS, apiClient } from '@/services/api'
 import type { Appointment } from '@/types'
+import { cn } from '@/utils/helpers'
 
 function getStatusVariant(status: string): 'default' | 'secondary' | 'destructive' | 'outline' {
   const s = status.toUpperCase()
@@ -40,16 +47,40 @@ function formatDate(dateStr: string): string {
   }
 }
 
+function formatRxDate(dateStr?: string) {
+  if (!dateStr) return '—'
+  return new Date(dateStr).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
 export default function PatientProfilePage() {
   const navigate = useNavigate()
   const { id } = useParams()
+  const [activeTab, setActiveTab] = useState<'appointments' | 'prescriptions'>('appointments')
+  const [rxPage, setRxPage] = useState(0)
 
   const { data: patient, isLoading: isLoadingPatient } = usePatient(id || '')
   const { data: appointmentsData, isLoading: isLoadingAppointments } = useAppointments({
     patientId: id || '',
     limit: 50,
   })
+  const { data: rxData, isLoading: isLoadingRx } = usePatientPrescriptions(id || '', rxPage, 10)
   const appointments = appointmentsData?.data || []
+  const prescriptions = rxData?.data ?? []
+  const rxPagination = rxData?.pagination
+
+  async function handleDownloadPdf(prescriptionId: string, rxRef: string) {
+    try {
+      const res = await apiClient.get(API_ENDPOINTS.PRESCRIPTIONS.PDF(prescriptionId), { responseType: 'blob' })
+      const url = URL.createObjectURL(res.data)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${rxRef}.pdf`
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch {
+      alert('Failed to download PDF')
+    }
+  }
 
   if (isLoadingPatient) {
     return (
@@ -190,118 +221,181 @@ export default function PatientProfilePage() {
         </div>
       </div>
 
-      {/* Appointment History */}
+      {/* Tabs: Appointments | Prescriptions */}
       <div className="animate-in-up delay-300 rounded-2xl border border-border/60 bg-card p-4 sm:p-6">
-        <div className="mb-4 flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl icon-gradient-blue">
-            <Clock className="h-4 w-4 text-white" />
-          </div>
-          <div>
-            <h3 className="font-semibold">Appointment History</h3>
-            {!isLoadingAppointments && (
-              <p className="text-xs text-muted-foreground">{appointments.length} appointment{appointments.length !== 1 ? 's' : ''}</p>
+        {/* Tab headers */}
+        <div className="flex rounded-xl bg-muted/50 p-1 gap-1 mb-5">
+          <button
+            className={cn(
+              'flex-1 flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium transition-all',
+              activeTab === 'appointments'
+                ? 'bg-background text-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
             )}
-          </div>
+            onClick={() => setActiveTab('appointments')}
+          >
+            <Clock className="h-4 w-4" />
+            Appointments
+            {!isLoadingAppointments && (
+              <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-xs text-primary font-medium">
+                {appointments.length}
+              </span>
+            )}
+          </button>
+          <button
+            className={cn(
+              'flex-1 flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium transition-all',
+              activeTab === 'prescriptions'
+                ? 'bg-background text-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+            )}
+            onClick={() => setActiveTab('prescriptions')}
+          >
+            <Pill className="h-4 w-4" />
+            Prescriptions
+            {!isLoadingRx && prescriptions.length > 0 && (
+              <span className="rounded-full bg-violet-100 dark:bg-violet-900/30 px-1.5 py-0.5 text-xs text-violet-600 dark:text-violet-400 font-medium">
+                {rxPagination?.total ?? prescriptions.length}
+              </span>
+            )}
+          </button>
         </div>
 
-        {isLoadingAppointments ? (
-          <div className="space-y-2">
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-16 w-full" />
-          </div>
-        ) : appointments.length > 0 ? (
-          <div className="relative space-y-0">
-            {/* Timeline line */}
-            <div className="absolute left-[19px] top-0 bottom-0 w-px bg-border/60" />
-
-            {appointments.map((apt: Appointment, i: number) => (
-              <div
-                key={apt.id}
-                className="relative flex gap-4 pb-4 last:pb-0 animate-in-up"
-                style={{ animationDelay: `${i * 40}ms` }}
-              >
-                {/* Timeline dot */}
-                <div className="relative z-10 mt-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-border/60 bg-card">
+        {/* Tab: Appointments */}
+        {activeTab === 'appointments' && (
+          <>
+            {isLoadingAppointments ? (
+              <div className="space-y-2">
+                <Skeleton className="h-16 w-full" />
+                <Skeleton className="h-16 w-full" />
+                <Skeleton className="h-16 w-full" />
+              </div>
+            ) : appointments.length > 0 ? (
+              <div className="relative space-y-0">
+                <div className="absolute left-[19px] top-0 bottom-0 w-px bg-border/60" />
+                {appointments.map((apt: Appointment, i: number) => (
                   <div
-                    className={`h-3 w-3 rounded-full ${
-                      apt.status === 'COMPLETED'
-                        ? 'bg-emerald-500'
-                        : apt.status === 'CONFIRMED'
-                          ? 'bg-blue-500'
-                          : apt.status === 'CANCELLED'
-                            ? 'bg-red-500'
-                            : 'bg-muted-foreground'
-                    }`}
-                  />
-                </div>
-
-                {/* Card */}
-                <div
-                  className="flex-1 cursor-pointer rounded-xl border border-border/60 p-3 sm:p-4 transition-all hover:border-primary/30 hover:bg-accent/40 group"
-                  onClick={() => navigate(`${ROUTES.APPOINTMENTS}/${apt.id}`)}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-medium text-sm">
-                        {formatDate(apt.date)} &bull; {to12HourTime(apt.startTime)} – {to12HourTime(apt.endTime)}
-                      </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        {apt.doctorName && (
-                          <span className="flex items-center gap-1">
-                            <Stethoscope className="h-3 w-3" />
-                            {apt.doctorName}
-                          </span>
-                        )}
-                        {apt.serviceName && <span>&bull; {apt.serviceName}</span>}
-                        <span className="rounded bg-muted px-1.5 py-0.5">
-                          {apt.type.replace(/_/g, ' ')}
-                        </span>
-                      </div>
+                    key={apt.id}
+                    className="relative flex gap-4 pb-4 last:pb-0 animate-in-up"
+                    style={{ animationDelay: `${i * 40}ms` }}
+                  >
+                    <div className="relative z-10 mt-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-border/60 bg-card">
+                      <div className={`h-3 w-3 rounded-full ${
+                        apt.status === 'COMPLETED' ? 'bg-emerald-500'
+                        : apt.status === 'CONFIRMED' ? 'bg-blue-500'
+                        : apt.status === 'CANCELLED' ? 'bg-red-500'
+                        : 'bg-muted-foreground'
+                      }`} />
                     </div>
-
-                    <div className="flex items-center gap-1 shrink-0">
-                      <Badge variant={getStatusVariant(apt.status)} className="text-xs">
-                        {apt.status.charAt(0).toUpperCase() + apt.status.slice(1).toLowerCase()}
-                      </Badge>
-                      <span className="opacity-0 group-hover:opacity-100 transition-opacity text-primary text-xs font-medium">
-                        →
-                      </span>
+                    <div
+                      className="flex-1 cursor-pointer rounded-xl border border-border/60 p-3 sm:p-4 transition-all hover:border-primary/30 hover:bg-accent/40 group"
+                      onClick={() => navigate(`${ROUTES.APPOINTMENTS}/${apt.id}`)}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="font-medium text-sm">
+                            {formatDate(apt.date)} &bull; {to12HourTime(apt.startTime)} – {to12HourTime(apt.endTime)}
+                          </p>
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                            {apt.doctorName && (
+                              <span className="flex items-center gap-1">
+                                <Stethoscope className="h-3 w-3" />{apt.doctorName}
+                              </span>
+                            )}
+                            {apt.serviceName && <span>&bull; {apt.serviceName}</span>}
+                            <span className="rounded bg-muted px-1.5 py-0.5">{apt.type.replace(/_/g, ' ')}</span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Badge variant={getStatusVariant(apt.status)} className="text-xs">
+                            {apt.status.charAt(0).toUpperCase() + apt.status.slice(1).toLowerCase()}
+                          </Badge>
+                          <span className="opacity-0 group-hover:opacity-100 transition-opacity text-primary text-xs font-medium">→</span>
+                        </div>
+                      </div>
+                      {apt.status === 'COMPLETED' && (apt.diagnosis || apt.treatment || apt.followUpDays != null) && (
+                        <div className="mt-3 border-t pt-3 space-y-1">
+                          {apt.diagnosis && <div className="text-xs"><span className="font-medium text-muted-foreground">Diagnosis: </span>{apt.diagnosis}</div>}
+                          {apt.treatment && <div className="text-xs"><span className="font-medium text-muted-foreground">Treatment: </span>{apt.treatment}</div>}
+                          {apt.followUpDays != null && apt.followUpDays > 0 && (
+                            <div className="text-xs"><span className="font-medium text-muted-foreground">Follow-up: </span><span className="text-primary font-medium">{apt.followUpDays} days</span></div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
-
-                  {/* Clinical data for completed appointments */}
-                  {apt.status === 'COMPLETED' &&
-                    (apt.diagnosis || apt.treatment || apt.followUpDays != null) && (
-                      <div className="mt-3 border-t pt-3 space-y-1">
-                        {apt.diagnosis && (
-                          <div className="text-xs">
-                            <span className="font-medium text-muted-foreground">Diagnosis: </span>
-                            <span>{apt.diagnosis}</span>
-                          </div>
-                        )}
-                        {apt.treatment && (
-                          <div className="text-xs">
-                            <span className="font-medium text-muted-foreground">Treatment: </span>
-                            <span>{apt.treatment}</span>
-                          </div>
-                        )}
-                        {apt.followUpDays != null && apt.followUpDays > 0 && (
-                          <div className="text-xs">
-                            <span className="font-medium text-muted-foreground">Follow-up: </span>
-                            <span className="text-primary font-medium">{apt.followUpDays} days</span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                </div>
+                ))}
               </div>
-            ))}
-          </div>
-        ) : (
-          <div className="py-6 text-center text-sm text-muted-foreground">
-            No appointment history for this patient.
-          </div>
+            ) : (
+              <div className="py-6 text-center text-sm text-muted-foreground">No appointment history for this patient.</div>
+            )}
+          </>
+        )}
+
+        {/* Tab: Prescriptions */}
+        {activeTab === 'prescriptions' && (
+          <>
+            {isLoadingRx ? (
+              <div className="space-y-2">
+                {[1, 2, 3].map(i => <Skeleton key={i} className="h-16 w-full rounded-xl" />)}
+              </div>
+            ) : prescriptions.length === 0 ? (
+              <div className="py-10 text-center">
+                <Pill className="mx-auto h-9 w-9 text-muted-foreground/40 mb-2" />
+                <p className="text-sm text-muted-foreground">No prescriptions yet for this patient.</p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {/* Table header */}
+                <div className="hidden sm:grid grid-cols-[1fr_auto_auto_auto_auto] gap-3 px-3 pb-1 text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                  <span>Reference</span>
+                  <span>Date</span>
+                  <span>Doctor</span>
+                  <span>Medicines</span>
+                  <span>Actions</span>
+                </div>
+                {prescriptions.map((rx: any) => (
+                  <div key={rx.id} className="rounded-xl border border-border/60 bg-muted/20 p-3 flex flex-col sm:grid sm:grid-cols-[1fr_auto_auto_auto_auto] sm:items-center gap-2 sm:gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-violet-600 dark:text-violet-400">{rx.rxReference}</p>
+                      {rx.diagnosis && <p className="text-xs text-muted-foreground truncate mt-0.5">{rx.diagnosis}</p>}
+                    </div>
+                    <span className="text-xs text-muted-foreground whitespace-nowrap">{formatRxDate(rx.prescriptionDate)}</span>
+                    <span className="text-xs text-muted-foreground whitespace-nowrap">{rx.doctorName ?? '—'}</span>
+                    <span className="text-xs font-medium whitespace-nowrap">
+                      <Pill className="inline h-3 w-3 mr-1 text-primary" />
+                      {rx.medicines?.length ?? 0}
+                    </span>
+                    <div className="flex gap-1.5">
+                      <Button
+                        variant="outline" size="sm"
+                        className="h-8 px-2 rounded-lg gap-1 text-xs"
+                        onClick={() => navigate(`/appointments/${rx.appointmentId}/prescription`)}
+                      >
+                        <Eye className="h-3.5 w-3.5" /> View
+                      </Button>
+                      <Button
+                        variant="outline" size="sm"
+                        className="h-8 px-2 rounded-lg gap-1 text-xs"
+                        onClick={() => handleDownloadPdf(rx.id, rx.rxReference)}
+                      >
+                        <Download className="h-3.5 w-3.5" /> PDF
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+                {rxPagination && rxPagination.totalPages > 1 && (
+                  <div className="flex items-center justify-between pt-2">
+                    <p className="text-xs text-muted-foreground">Page {rxPage + 1} of {rxPagination.totalPages}</p>
+                    <div className="flex gap-2">
+                      <Button variant="outline" size="sm" disabled={rxPage === 0} onClick={() => setRxPage(p => p - 1)}>Previous</Button>
+                      <Button variant="outline" size="sm" disabled={!rxPagination.hasNextPage} onClick={() => setRxPage(p => p + 1)}>Next</Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </>
         )}
       </div>
 

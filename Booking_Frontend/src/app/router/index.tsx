@@ -81,6 +81,7 @@ import CalendarPage from '@/features/pages/calendar/CalendarPage'
 import AvailabilityListPage from '@/features/pages/availability/AvailabilityListPage'
 import AvailabilityDetailPage from '@/features/pages/availability/AvailabilityDetailPage'
 import PrescriptionsPage from '@/features/pages/prescriptions/PrescriptionsPage'
+import PrescriptionViewPage from '@/features/pages/prescription/PrescriptionViewPage'
 
 const router = createBrowserRouter([
   // Public routes
@@ -264,6 +265,10 @@ const router = createBrowserRouter([
       {
         path: ROUTES.PRESCRIPTIONS,
         element: <PrescriptionsPage />,
+      },
+      {
+        path: ROUTES.PRESCRIPTION_VIEW,
+        element: <PrescriptionViewPage />,
       },
     ],
   },

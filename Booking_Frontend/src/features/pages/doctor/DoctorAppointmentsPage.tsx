@@ -5,6 +5,7 @@ import {
   useCancelAppointment,
   useCompleteAppointment,
 } from '@/services/queries/useAppointments'
+import { useCreatePrescription } from '@/services/queries/usePrescriptions'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/store'
 import { ROUTES } from '@/constants'
@@ -12,6 +13,7 @@ import { Button, Input } from '@/components/ui'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose } from '@/components/ui'
 import { to12HourTime } from '@/utils/date'
 import { Skeleton } from '@/components/feedback'
+import PrescriptionBuilder from '@/components/prescription/PrescriptionBuilder'
 import { toast } from 'sonner'
 import {
   Search,
@@ -23,9 +25,11 @@ import {
   AlertCircle,
   Loader2,
   Stethoscope,
+  FileText,
 } from 'lucide-react'
 import { cn } from '@/utils/helpers'
 import type { Appointment, AppointmentStatus } from '@/types'
+import type { PrescribedMedicineDto } from '@/types/prescription'
 
 const FOLLOW_UP_OPTIONS = [
   { value: 3, label: '3d' },
@@ -85,12 +89,15 @@ export default function DoctorAppointmentsPage() {
   // Completion dialog state
   const [completeDialogOpen, setCompleteDialogOpen] = useState(false)
   const [completingAppointment, setCompletingAppointment] = useState<Appointment | null>(null)
+  const [activeTab, setActiveTab] = useState<'clinical' | 'prescription'>('clinical')
   const [completionForm, setCompletionForm] = useState({
     diagnosis: '',
     treatment: '',
     notes: '',
     followUpDays: 0,
   })
+  const [medicines, setMedicines] = useState<PrescribedMedicineDto[]>([])
+  const [advice, setAdvice] = useState('')
 
   const { data, isLoading, error } = useAppointments({
     page,
@@ -104,6 +111,7 @@ export default function DoctorAppointmentsPage() {
   const updateAppointment = useUpdateAppointment()
   const cancelAppointment = useCancelAppointment()
   const completeAppointment = useCompleteAppointment()
+  const createPrescription = useCreatePrescription()
 
   const handleStatusChange = async (id: string, status: AppointmentStatus) => {
     try {
@@ -126,6 +134,9 @@ export default function DoctorAppointmentsPage() {
   const openCompleteDialog = (apt: Appointment) => {
     setCompletingAppointment(apt)
     setCompletionForm({ diagnosis: '', treatment: '', notes: '', followUpDays: 0 })
+    setMedicines([])
+    setAdvice('')
+    setActiveTab('clinical')
     setCompleteDialogOpen(true)
   }
 
@@ -147,6 +158,28 @@ export default function DoctorAppointmentsPage() {
       setCompletingAppointment(null)
     } catch {
       toast.error('Failed to complete appointment')
+    }
+  }
+
+  const handleSavePrescription = async () => {
+    if (!completingAppointment) return
+    const validMedicines = medicines.filter(m => m.drugName.trim() && m.dosage.trim() && m.frequency && m.duration.trim())
+    try {
+      await createPrescription.mutateAsync({
+        appointmentId: completingAppointment.id,
+        data: {
+          diagnosis: completionForm.diagnosis || undefined,
+          treatment: completionForm.treatment || undefined,
+          medicines: validMedicines.length > 0 ? validMedicines : undefined,
+          advice: advice || undefined,
+          followUpDays: completionForm.followUpDays || undefined,
+        },
+      })
+      toast.success('Prescription saved & appointment completed')
+      setCompleteDialogOpen(false)
+      setCompletingAppointment(null)
+    } catch {
+      toast.error('Failed to save prescription')
     }
   }
 
@@ -333,23 +366,21 @@ export default function DoctorAppointmentsPage() {
 
       {/* Completion Dialog */}
       <Dialog open={completeDialogOpen} onOpenChange={setCompleteDialogOpen}>
-        <DialogContent className="sm:max-w-[560px]">
+        <DialogContent className="sm:max-w-[640px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Complete Appointment</DialogTitle>
             <DialogDescription>
-              Record diagnosis, treatment, and optional follow-up details.
+              Record clinical notes and optionally add a digital prescription.
             </DialogDescription>
           </DialogHeader>
 
           {completingAppointment && (
             <div className="space-y-4">
-              {/* Gradient header banner */}
+              {/* Patient banner */}
               <div className="rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 p-4 text-white">
                 <div className="flex items-center gap-3">
                   <div className="h-10 w-10 rounded-xl bg-white/20 flex items-center justify-center text-white font-bold text-sm">
-                    {completingAppointment.patientName
-                      ? getInitials(completingAppointment.patientName)
-                      : '?'}
+                    {completingAppointment.patientName ? getInitials(completingAppointment.patientName) : '?'}
                   </div>
                   <div>
                     <p className="font-semibold">
@@ -362,115 +393,114 @@ export default function DoctorAppointmentsPage() {
                 </div>
               </div>
 
-              {/* Diagnosis */}
-              <div className="space-y-1.5">
-                <label className="text-sm font-medium">
-                  Diagnosis / Chief Complaint
-                </label>
-                <textarea
-                  className="w-full rounded-xl border border-border/70 bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:border-primary/60 focus:ring-2 focus:ring-primary/15"
-                  rows={3}
-                  placeholder="Enter diagnosis or chief complaint..."
-                  value={completionForm.diagnosis}
-                  onChange={(e) =>
-                    setCompletionForm((prev) => ({ ...prev, diagnosis: e.target.value }))
-                  }
-                />
+              {/* Tabs */}
+              <div className="flex rounded-xl bg-muted/50 p-1 gap-1">
+                <button
+                  type="button"
+                  className={cn(
+                    'flex-1 rounded-lg py-2 text-sm font-medium transition-all',
+                    activeTab === 'clinical'
+                      ? 'bg-background text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
+                  onClick={() => setActiveTab('clinical')}
+                >
+                  Clinical Summary
+                </button>
+                <button
+                  type="button"
+                  className={cn(
+                    'flex-1 rounded-lg py-2 text-sm font-medium transition-all flex items-center justify-center gap-1.5',
+                    activeTab === 'prescription'
+                      ? 'bg-background text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
+                  onClick={() => setActiveTab('prescription')}
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  Prescription
+                  {medicines.length > 0 && (
+                    <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-xs text-primary font-medium">
+                      {medicines.length}
+                    </span>
+                  )}
+                </button>
               </div>
 
-              {/* Treatment */}
-              <div className="space-y-1.5">
-                <label className="text-sm font-medium">Treatment Given</label>
-                <textarea
-                  className="w-full rounded-xl border border-border/70 bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:border-primary/60 focus:ring-2 focus:ring-primary/15"
-                  rows={3}
-                  placeholder="Medications, procedures, prescriptions..."
-                  value={completionForm.treatment}
-                  onChange={(e) =>
-                    setCompletionForm((prev) => ({ ...prev, treatment: e.target.value }))
-                  }
-                />
-              </div>
-
-              {/* Follow-up pills */}
-              <div className="space-y-1.5">
-                <label className="text-sm font-medium">Follow-up (Optional)</label>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    className={cn(
-                      'rounded-xl border px-4 py-1.5 text-sm font-medium transition-all',
-                      completionForm.followUpDays === 0
-                        ? 'border-primary bg-primary/10 text-primary'
-                        : 'border-border/70 text-muted-foreground hover:border-border hover:text-foreground'
-                    )}
-                    onClick={() => setCompletionForm((prev) => ({ ...prev, followUpDays: 0 }))}
-                  >
-                    None
-                  </button>
-                  {FOLLOW_UP_OPTIONS.map((option) => (
-                    <button
-                      key={option.value}
-                      type="button"
-                      className={cn(
-                        'rounded-xl border px-4 py-1.5 text-sm font-medium transition-all',
-                        completionForm.followUpDays === option.value
-                          ? 'border-primary bg-primary/10 text-primary'
-                          : 'border-border/70 text-muted-foreground hover:border-border hover:text-foreground'
-                      )}
-                      onClick={() =>
-                        setCompletionForm((prev) => ({ ...prev, followUpDays: option.value }))
-                      }
-                    >
-                      {option.label}
-                    </button>
-                  ))}
+              {/* Tab: Clinical Summary */}
+              {activeTab === 'clinical' && (
+                <div className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium">Diagnosis / Chief Complaint</label>
+                    <textarea
+                      className="w-full rounded-xl border border-border/70 bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:border-primary/60 focus:ring-2 focus:ring-primary/15"
+                      rows={3}
+                      placeholder="Enter diagnosis or chief complaint..."
+                      value={completionForm.diagnosis}
+                      onChange={(e) => setCompletionForm(prev => ({ ...prev, diagnosis: e.target.value }))}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium">Treatment Given</label>
+                    <textarea
+                      className="w-full rounded-xl border border-border/70 bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:border-primary/60 focus:ring-2 focus:ring-primary/15"
+                      rows={3}
+                      placeholder="Procedures, treatments provided..."
+                      value={completionForm.treatment}
+                      onChange={(e) => setCompletionForm(prev => ({ ...prev, treatment: e.target.value }))}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium">Follow-up (Optional)</label>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button"
+                        className={cn('rounded-xl border px-4 py-1.5 text-sm font-medium transition-all',
+                          completionForm.followUpDays === 0 ? 'border-primary bg-primary/10 text-primary' : 'border-border/70 text-muted-foreground hover:border-border hover:text-foreground')}
+                        onClick={() => setCompletionForm(prev => ({ ...prev, followUpDays: 0 }))}>
+                        None
+                      </button>
+                      {FOLLOW_UP_OPTIONS.map(opt => (
+                        <button key={opt.value} type="button"
+                          className={cn('rounded-xl border px-4 py-1.5 text-sm font-medium transition-all',
+                            completionForm.followUpDays === opt.value ? 'border-primary bg-primary/10 text-primary' : 'border-border/70 text-muted-foreground hover:border-border hover:text-foreground')}
+                          onClick={() => setCompletionForm(prev => ({ ...prev, followUpDays: opt.value }))}>
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
-              </div>
+              )}
 
-              {/* Notes */}
-              <div className="space-y-1.5">
-                <label className="text-sm font-medium">Additional Notes (Optional)</label>
-                <textarea
-                  className="w-full rounded-xl border border-border/70 bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:border-primary/60 focus:ring-2 focus:ring-primary/15"
-                  rows={2}
-                  placeholder="Any extra observations or notes..."
-                  value={completionForm.notes}
-                  onChange={(e) =>
-                    setCompletionForm((prev) => ({ ...prev, notes: e.target.value }))
-                  }
+              {/* Tab: Prescription */}
+              {activeTab === 'prescription' && (
+                <PrescriptionBuilder
+                  medicines={medicines}
+                  advice={advice}
+                  onChange={(m, a) => { setMedicines(m); setAdvice(a) }}
                 />
-              </div>
+              )}
 
-              {/* Footer actions */}
-              <div className="flex gap-3 pt-1">
+              {/* Footer */}
+              <div className="flex gap-3 pt-1 border-t border-border/40">
                 <Button
+                  variant="outline"
                   className="flex-1 h-11 rounded-xl"
                   onClick={handleCompleteWithNotes}
-                  disabled={completeAppointment.isPending}
+                  disabled={completeAppointment.isPending || createPrescription.isPending}
                 >
-                  {completeAppointment.isPending ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Completing...
-                    </>
-                  ) : (
-                    <>
-                      <Check className="mr-2 h-4 w-4" />
-                      Mark Complete
-                    </>
-                  )}
+                  {completeAppointment.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Completing...</> : <><Check className="mr-2 h-4 w-4" />Complete without Rx</>}
+                </Button>
+                <Button
+                  className="flex-1 h-11 rounded-xl"
+                  onClick={handleSavePrescription}
+                  disabled={completeAppointment.isPending || createPrescription.isPending}
+                >
+                  {createPrescription.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving...</> : <><FileText className="mr-2 h-4 w-4" />Save & Send Prescription</>}
                 </Button>
                 <DialogClose asChild>
-                  <Button
-                    variant="outline"
-                    className="h-11 rounded-xl"
-                    onClick={() => {
-                      setCompletingAppointment(null)
-                      setCompleteDialogOpen(false)
-                    }}
-                  >
-                    Cancel
+                  <Button variant="ghost" className="h-11 rounded-xl px-3" onClick={() => { setCompletingAppointment(null); setCompleteDialogOpen(false) }}>
+                    <X className="h-4 w-4" />
                   </Button>
                 </DialogClose>
               </div>

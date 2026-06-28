@@ -8,7 +8,6 @@ import {
   useCompleteAppointment,
   useRescheduleAppointment,
 } from '@/services/queries/useAppointments'
-import { useClinicSettings } from '@/services/queries/useSettings'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, Badge, Button, Input } from '@/components/ui'
 import { to12HourTime } from '@/utils/date'
 import { Skeleton } from '@/components/feedback'
@@ -73,8 +72,7 @@ export default function AppointmentDetailPage() {
   })
 
   const { data: appointment, isLoading, error } = useAppointment(id!)
-  const { data: clinicSettings } = useClinicSettings()
-  const clinicName = appointment?.clinicName || clinicSettings?.name || clinicSettings?.clinicName || '—'
+  const clinicName = appointment?.clinicName ?? '—'
 
   const updateAppointment    = useUpdateAppointment()
   const cancelAppointment    = useCancelAppointment()

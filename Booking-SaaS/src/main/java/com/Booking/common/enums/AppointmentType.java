@@ -12,5 +12,6 @@ package com.Booking.common.enums;
 public enum AppointmentType {
     ONLINE_BOOKING,
     WALK_IN,
-    PHONE_BOOKING
+    PHONE_BOOKING,
+    EMERGENCY
 }
