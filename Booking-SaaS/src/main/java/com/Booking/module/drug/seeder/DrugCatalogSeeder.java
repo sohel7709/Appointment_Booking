@@ -52,13 +52,18 @@ public class DrugCatalogSeeder implements ApplicationRunner {
             int total = 0;
 
             for (Map<String, Object> m : raw) {
+                String comp1 = str(m, "short_composition1");
+                String comp2 = str(m, "short_composition2");
+                String composition = (comp1 != null ? comp1.trim() : "")
+                        + (comp2 != null && !comp2.isBlank() ? " + " + comp2.trim() : "");
+
                 DrugCatalog drug = DrugCatalog.builder()
                         .name(str(m, "name"))
-                        .composition(str(m, "composition1"))
+                        .composition(composition.isBlank() ? null : composition)
                         .manufacturer(str(m, "manufacturer_name"))
-                        .packSize(str(m, "pack_size"))
-                        .priceInr(parseDouble(m.get("price")))
-                        .discontinued("true".equalsIgnoreCase(str(m, "is_discontinued")))
+                        .packSize(str(m, "pack_size_label"))
+                        .priceInr(parseDouble(m.get("price(₹)")))
+                        .discontinued("TRUE".equalsIgnoreCase(str(m, "Is_discontinued")))
                         .type(str(m, "type"))
                         .build();
                 batch.add(drug);
