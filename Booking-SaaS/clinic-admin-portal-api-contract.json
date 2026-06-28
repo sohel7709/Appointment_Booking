@@ -1,0 +1,541 @@
+{
+  "service": "BuildSoft Dental Booking SaaS",
+  "module": "Clinic Admin Portal",
+  "auth": {
+    "role": "CLINIC_ADMIN",
+    "jwt": "BearerAuth",
+    "clinicIdDerivation": "clinicId must be derived on backend from authenticated JWT/ClinicContext (NOT trusted from frontend)."
+  },
+  "baseUrl": "",
+  "websocket": {
+    "broker": "Spring WebSocket (STOMP)",
+    "subscribeTopics": [
+      {
+        "topic": "/topic/clinic/{clinicId}",
+        "events": [
+          "appointment_created",
+          "appointment_updated",
+          "appointment_cancelled",
+          "patient_created",
+          "staff_created",
+          "notification_sent"
+        ]
+      }
+    ],
+    "messageShape": {
+      "type": "string (eventType)",
+      "data": "object (event payload DTO; at minimum AppointmentResponse)",
+      "timestamp": "number (epoch millis)"
+    }
+  },
+  "rest": {
+    "commonResponse": {
+      "wrapper": "ApiResponse",
+      "shape": {
+        "success": "boolean",
+        "message": "string",
+        "data": "object/array"
+      }
+    },
+    "pagination": {
+      "queryParams": {
+        "page": "number (0-based)",
+        "size": "number",
+        "sort": "string"
+      },
+      "response": {
+        "type": "PaginatedResponse<Page<T>> or Page<T>",
+        "note": "Exact wrapper depends on existing ApiResponse conventions."
+      }
+    },
+    "endpoints": [
+      {
+        "method": "GET",
+        "path": "/dashboard",
+        "summary": "Daily clinic overview metrics and widgets",
+        "queryParams": {},
+        "response": {
+          "type": "DashboardMetricsResponse",
+          "example": {
+            "clinicId": "string",
+            "date": "YYYY-MM-DD",
+            "todaysAppointments": 0,
+            "pending": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "totalPatients": 0,
+            "totalDoctors": 0,
+            "upcomingAppointments": 0,
+            "todaysRevenue": 0
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/appointments",
+        "summary": "Manage appointments list (paginated + filters)",
+        "queryParams": {
+          "date": "YYYY-MM-DD (optional)",
+          "doctorId": "string (optional)",
+          "status": "PENDING|CONFIRMED|COMPLETED|CANCELLED|NO_SHOW (optional)",
+          "search": "string (optional; matches patient name / doctor name / service name depending on implementation)",
+          "page": "number",
+          "size": "number",
+          "sort": "string"
+        },
+        "response": {
+          "type": "Page<AppointmentResponse>",
+          "example": {
+            "content": [
+              {
+                "id": "string",
+                "clinicId": "string",
+                "patientId": "string",
+                "patientName": "string",
+                "doctorId": "string",
+                "doctorName": "string",
+                "serviceId": "string",
+                "serviceName": "string",
+                "appointmentDate": "YYYY-MM-DD",
+                "startTime": "HH:mm",
+                "endTime": "HH:mm",
+                "durationMinutes": 0,
+                "status": "PENDING",
+                "remarks": "string",
+                "cancellationReason": "string|null",
+                "createdAt": "YYYY-MM-DDTHH:mm:ss",
+                "updatedAt": "YYYY-MM-DDTHH:mm:ss"
+              }
+            ],
+            "page": 0,
+            "size": 20,
+            "totalElements": 0,
+            "totalPages": 0
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/appointments",
+        "summary": "Create appointment",
+        "body": {
+          "type": "AppointmentRequest",
+          "example": {
+            "patientId": "string",
+            "doctorId": "string",
+            "serviceId": "string",
+            "appointmentDate": "YYYY-MM-DD",
+            "startTime": "HH:mm",
+            "endTime": "HH:mm",
+            "remarks": "string"
+          }
+        },
+        "response": {
+          "type": "AppointmentResponse"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/appointments/{id}",
+        "summary": "Appointment details",
+        "pathParams": {
+          "id": "string"
+        },
+        "response": {
+          "type": "AppointmentResponse"
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/appointments/{id}/confirm",
+        "summary": "Confirm appointment",
+        "pathParams": {
+          "id": "string"
+        },
+        "response": {
+          "type": "AppointmentResponse"
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/appointments/{id}/reschedule",
+        "summary": "Reschedule appointment",
+        "pathParams": {
+          "id": "string"
+        },
+        "body": {
+          "type": "RescheduleRequest",
+          "example": {
+            "newAppointmentDate": "YYYY-MM-DD",
+            "newStartTime": "HH:mm",
+            "newEndTime": "HH:mm"
+          }
+        },
+        "response": {
+          "type": "AppointmentResponse"
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/appointments/{id}/cancel",
+        "summary": "Cancel appointment",
+        "pathParams": {
+          "id": "string"
+        },
+        "queryParams": {
+          "cancellationReason": "string (optional)"
+        },
+        "response": {
+          "type": "AppointmentResponse"
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/appointments/{id}/complete",
+        "summary": "Complete appointment",
+        "pathParams": {
+          "id": "string"
+        },
+        "response": {
+          "type": "AppointmentResponse"
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/appointments/{id}/no-show",
+        "summary": "Mark no-show",
+        "pathParams": {
+          "id": "string"
+        },
+        "response": {
+          "type": "AppointmentResponse"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/patients",
+        "summary": "Patients list",
+        "queryParams": {
+          "searchName": "string (optional)",
+          "searchMobile": "string (optional)",
+          "page": "number",
+          "size": "number",
+          "sort": "string"
+        },
+        "response": {
+          "type": "Page<PatientResponse>"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/patients",
+        "summary": "Create patient",
+        "body": {
+          "type": "PatientRequest"
+        },
+        "response": {
+          "type": "PatientResponse"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/patients/{id}",
+        "summary": "Patient profile + history + notes",
+        "pathParams": {
+          "id": "string"
+        },
+        "response": {
+          "type": "PatientProfileResponse"
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/patients/{id}",
+        "summary": "Edit patient",
+        "pathParams": {
+          "id": "string"
+        },
+        "body": {
+          "type": "PatientRequest"
+        },
+        "response": {
+          "type": "PatientResponse"
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/patients/{id}",
+        "summary": "Delete patient",
+        "pathParams": {
+          "id": "string"
+        },
+        "response": {
+          "type": "ApiResponse<void>"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/staff",
+        "summary": "Doctors & receptionists list (tabs)",
+        "queryParams": {
+          "role": "DOCTOR|RECEPTIONIST (optional)",
+          "status": "ACTIVE|DISABLED (optional)",
+          "page": "number",
+          "size": "number"
+        },
+        "response": {
+          "type": "Page<StaffResponse>"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/staff",
+        "summary": "Create staff (doctor/receptionist)",
+        "body": {
+          "type": "StaffCreateRequest"
+        },
+        "response": {
+          "type": "StaffResponse"
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/staff/{id}",
+        "summary": "Edit staff",
+        "pathParams": {
+          "id": "string"
+        },
+        "body": {
+          "type": "StaffUpdateRequest"
+        },
+        "response": {
+          "type": "StaffResponse"
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/staff/{id}/disable",
+        "summary": "Disable staff",
+        "pathParams": {
+          "id": "string"
+        },
+        "response": {
+          "type": "StaffResponse"
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/staff/{id}/activate",
+        "summary": "Activate staff",
+        "pathParams": {
+          "id": "string"
+        },
+        "response": {
+          "type": "StaffResponse"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/staff/{id}/reset-password",
+        "summary": "Reset staff password",
+        "pathParams": {
+          "id": "string"
+        },
+        "response": {
+          "type": "ApiResponse<void>"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/services",
+        "summary": "List services",
+        "queryParams": {
+          "status": "ACTIVE|INACTIVE (optional)",
+          "page": "number",
+          "size": "number"
+        },
+        "response": {
+          "type": "Page<ServiceResponse>"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/services",
+        "summary": "Create service",
+        "body": {
+          "type": "ServiceRequest"
+        },
+        "response": {
+          "type": "ServiceResponse"
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/services/{id}",
+        "summary": "Edit service",
+        "pathParams": {
+          "id": "string"
+        },
+        "body": {
+          "type": "ServiceRequest"
+        },
+        "response": {
+          "type": "ServiceResponse"
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/services/{id}",
+        "summary": "Delete service",
+        "pathParams": {
+          "id": "string"
+        },
+        "response": {
+          "type": "ApiResponse<void>"
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/services/{id}/activate",
+        "summary": "Activate service",
+        "pathParams": {
+          "id": "string"
+        },
+        "response": {
+          "type": "ServiceResponse"
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/services/{id}/deactivate",
+        "summary": "Deactivate service",
+        "pathParams": {
+          "id": "string"
+        },
+        "response": {
+          "type": "ServiceResponse"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/availability",
+        "summary": "Get doctor availability calendar config",
+        "queryParams": {
+          "doctorId": "string (optional)"
+        },
+        "response": {
+          "type": "DoctorAvailabilityResponse"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/availability",
+        "summary": "Create/update availability schedule setup",
+        "body": {
+          "type": "ScheduleSetupRequest"
+        },
+        "response": {
+          "type": "DoctorAvailabilityResponse"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/availability/leave",
+        "summary": "Add leave days",
+        "body": {
+          "type": "LeaveRequest"
+        },
+        "response": {
+          "type": "ApiResponse<void>"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/availability/holiday",
+        "summary": "Add holiday management",
+        "body": {
+          "type": "HolidayRequest"
+        },
+        "response": {
+          "type": "ApiResponse<void>"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/notifications",
+        "summary": "List notifications",
+        "queryParams": {
+          "type": "WHATSAPP|EMAIL (optional)",
+          "status": "UNREAD|READ (optional)",
+          "fromDate": "YYYY-MM-DD (optional)",
+          "toDate": "YYYY-MM-DD (optional)",
+          "page": "number",
+          "size": "number"
+        },
+        "response": {
+          "type": "Page<NotificationResponse>"
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/notifications/{id}/read",
+        "summary": "Mark notification as read",
+        "pathParams": {
+          "id": "string"
+        },
+        "response": {
+          "type": "ApiResponse<void>"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/settings",
+        "summary": "Get clinic settings",
+        "response": {
+          "type": "ClinicSettings"
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/settings",
+        "summary": "Update clinic settings",
+        "body": {
+          "type": "ClinicSettings"
+        },
+        "response": {
+          "type": "ClinicSettings"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/profile",
+        "summary": "Clinic admin profile view",
+        "response": {
+          "type": "UserResponse"
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/profile",
+        "summary": "Update profile",
+        "body": {
+          "type": "UserRequest"
+        },
+        "response": {
+          "type": "UserResponse"
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/profile/change-password",
+        "summary": "Change password",
+        "body": {
+          "type": "ChangePasswordRequest"
+        },
+        "response": {
+          "type": "ApiResponse<void>"
+        }
+      }
+    ]
+  }
+}

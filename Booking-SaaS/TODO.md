@@ -1,0 +1,7 @@
+- [ ] Fix Spring compilation errors by adding missing derived-query methods in:
+  - [ ] `src/main/java/com/Booking/module/user/repository/UserRepository.java`
+    - [ ] `long countByDeletedFalse()`
+    - [ ] `Page<User> findByDeletedFalse(Pageable pageable)`
+  - [ ] `src/main/java/com/Booking/module/patient/repository/PatientRepository.java`
+    - [ ] `Optional<Patient> findByClinicIdAndMobileAndDeletedFalse(String clinicId, String mobile)`
+- [ ] Run `./mvnw compile` to verify the build succeeds
